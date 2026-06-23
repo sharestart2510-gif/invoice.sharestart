@@ -1,0 +1,822 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>請求書作成ツール</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<style>
+:root{
+  --navy:#1F3864;--accent:#185FA5;--accent-light:#E6F1FB;
+  --success:#0F6E56;--success-light:#E1F5EE;
+  --danger:#A32D2D;--warn-bg:#FAEEDA;--warn-text:#854F0B;
+  --gray-1:#f8f9fc;--gray-2:#f0f2f7;--gray-3:#dde1ea;
+  --gray-4:#9099ab;--gray-5:#4a5060;--text:#1a1e2a;
+  --radius:10px;--shadow:0 1px 3px rgba(0,0,0,.07),0 4px 16px rgba(0,0,0,.05);
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Hiragino Sans','Noto Sans JP','Yu Gothic UI',sans-serif;background:var(--gray-1);color:var(--text);min-height:100vh;padding-bottom:6rem}
+header{background:var(--navy);padding:0 1.5rem;display:flex;align-items:center;gap:10px;height:52px}
+.logo-icon{width:30px;height:30px;background:rgba(255,255,255,.12);border-radius:7px;display:flex;align-items:center;justify-content:center}
+.logo-icon svg{width:15px;height:15px;fill:#fff}
+header h1{font-size:13px;font-weight:600;color:#fff;flex:1}
+header span{font-size:11px;color:rgba(255,255,255,.4);margin-left:3px}
+.header-nav{display:flex;gap:3px}
+.nav-btn{padding:5px 13px;border-radius:6px;border:none;font-size:12px;font-weight:600;font-family:inherit;cursor:pointer;transition:.15s}
+.nav-btn.active{background:#fff;color:var(--navy)}
+.nav-btn:not(.active){background:rgba(255,255,255,.1);color:rgba(255,255,255,.7)}
+.nav-btn:not(.active):hover{background:rgba(255,255,255,.18)}
+.page{display:none;max-width:800px;margin:0 auto;padding:1.75rem 1.25rem 0}
+.page.active{display:block}
+.page-title{font-size:20px;font-weight:700;margin-bottom:3px}
+.page-sub{font-size:13px;color:var(--gray-4);margin-bottom:1.75rem}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:1.1rem}
+@media(max-width:600px){.grid{grid-template-columns:1fr}}
+.full{grid-column:1/-1}
+.card{background:#fff;border:1px solid var(--gray-3);border-radius:var(--radius);padding:1.3rem;box-shadow:var(--shadow)}
+.card-title{font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--gray-4);margin-bottom:.9rem}
+.field{margin-bottom:.85rem}
+.field:last-child{margin-bottom:0}
+label{display:block;font-size:12px;font-weight:600;color:var(--gray-5);margin-bottom:4px}
+label .req{color:#E24B4A;margin-left:2px}
+label .opt{font-size:10px;color:var(--gray-4);font-weight:400;margin-left:4px}
+input[type=text],input[type=number],input[type=date],input[type=email],input[type=tel],select{
+  width:100%;padding:8px 11px;border:1px solid var(--gray-3);border-radius:7px;
+  font-size:13px;font-family:inherit;color:var(--text);background:#fff;
+  transition:border-color .15s,box-shadow .15s;outline:none;-webkit-appearance:none
+}
+input:focus,select:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(24,95,165,.12)}
+select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24'%3E%3Cpath fill='%239099ab' d='M7 10l5 5 5-5z'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 10px center;padding-right:28px}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+@media(max-width:440px){.row2,.row3{grid-template-columns:1fr}}
+.input-prefix{display:flex;align-items:center}
+.input-prefix span{padding:8px 10px;background:var(--gray-2);border:1px solid var(--gray-3);border-right:none;border-radius:7px 0 0 7px;font-size:12px;color:var(--gray-5);white-space:nowrap;flex-shrink:0}
+.input-prefix input{border-radius:0 7px 7px 0;flex:1}
+.note-text{font-size:11px;color:var(--gray-4);margin-top:4px;line-height:1.5}
+.note-info{font-size:11px;color:var(--accent);background:var(--accent-light);border-radius:6px;padding:6px 10px;margin-top:6px;line-height:1.5}
+.section-divider{font-size:11px;font-weight:700;color:var(--gray-4);letter-spacing:.06em;text-transform:uppercase;margin:.85rem 0 .5rem;padding-bottom:.4rem;border-bottom:1px solid var(--gray-2)}
+
+/* 郵便番号エリア */
+.zip-row{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:end}
+.btn-zip{padding:8px 14px;background:var(--accent);color:#fff;border:none;border-radius:7px;font-size:12px;font-weight:600;font-family:inherit;cursor:pointer;white-space:nowrap;transition:.15s;height:36px}
+.btn-zip:hover{background:#0f4a85}
+.btn-zip:disabled{background:var(--gray-3);cursor:not-allowed}
+.zip-status{font-size:11px;margin-top:4px;min-height:16px}
+.zip-status.ok{color:var(--success)}
+.zip-status.err{color:var(--danger)}
+.zip-status.loading{color:var(--gray-4)}
+
+/* 判子 */
+.stamp-drop{border:1.5px dashed var(--gray-3);border-radius:8px;padding:1rem;text-align:center;cursor:pointer;transition:.15s;min-height:90px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px}
+.stamp-drop:hover{border-color:var(--accent);background:var(--accent-light)}
+.stamp-drop.has-stamp{border-color:var(--success);background:var(--success-light);border-style:solid}
+.stamp-drop svg{width:24px;height:24px;stroke:var(--gray-4)}
+.stamp-drop.has-stamp svg{stroke:var(--success)}
+.stamp-drop p{font-size:11px;color:var(--gray-4);line-height:1.4}
+.stamp-drop.has-stamp p{color:var(--success);font-weight:600}
+.stamp-thumb{width:60px;height:60px;object-fit:contain;display:none}
+.stamp-thumb.show{display:block}
+.stamp-actions{display:none;margin-top:6px;gap:6px}
+.stamp-actions.show{display:flex;justify-content:center}
+.smbtn{font-size:11px;color:var(--gray-4);background:none;border:1px solid var(--gray-3);cursor:pointer;border-radius:5px;padding:3px 9px;font-family:inherit;transition:.15s}
+.smbtn.d:hover{color:var(--danger);border-color:var(--danger)}
+
+/* サジェスト */
+.suggest-wrap{position:relative}
+.suggest-list{display:none;position:absolute;top:100%;left:0;right:0;z-index:200;background:#fff;border:1px solid var(--gray-3);border-radius:7px;margin-top:2px;box-shadow:0 4px 16px rgba(0,0,0,.1);max-height:180px;overflow-y:auto}
+.suggest-list.show{display:block}
+.suggest-item{padding:8px 12px;font-size:13px;cursor:pointer;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--gray-2)}
+.suggest-item:last-child{border-bottom:none}
+.suggest-item:hover{background:var(--accent-light)}
+.del-btn{font-size:11px;color:var(--gray-4);padding:2px 6px;border:none;background:none;cursor:pointer;border-radius:4px}
+.del-btn:hover{background:#fce8e8;color:var(--danger)}
+
+/* プレビュー */
+.preview-inner{background:var(--gray-1);border-radius:8px;padding:.9rem;border:1px solid var(--gray-2)}
+.pv-row{display:flex;justify-content:space-between;font-size:12px;padding:3px 0;color:var(--gray-4);border-bottom:1px solid var(--gray-2)}
+.pv-row:last-child{border-bottom:none}
+.pv-row .val{color:var(--text);font-weight:600;text-align:right;max-width:65%;word-break:break-all}
+.pv-total{background:var(--navy);border-radius:8px;padding:.85rem 1rem;display:flex;justify-content:space-between;align-items:baseline;margin-top:.7rem}
+.pv-total .lbl{font-size:12px;color:rgba(255,255,255,.65)}
+.pv-total .amt{font-size:22px;font-weight:700;color:#fff}
+
+/* ボタン */
+.btn-primary{width:100%;padding:13px;background:var(--accent);color:#fff;border:none;border-radius:var(--radius);font-size:15px;font-weight:700;font-family:inherit;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:7px;transition:background .15s,transform .1s;box-shadow:0 2px 8px rgba(24,95,165,.25)}
+.btn-primary:hover{background:#0f4a85}
+.btn-primary:active{transform:scale(.98)}
+.btn-primary:disabled{background:var(--gray-3);color:var(--gray-4);cursor:not-allowed;box-shadow:none;transform:none}
+.btn-primary svg{width:18px;height:18px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0}
+.btn-sec{padding:8px 16px;background:#fff;border:1px solid var(--gray-3);border-radius:7px;font-size:12px;font-weight:600;font-family:inherit;cursor:pointer;color:var(--text);transition:.15s}
+.btn-sec:hover{border-color:var(--accent);color:var(--accent)}
+.btn-save{padding:8px 18px;background:var(--accent);color:#fff;border:none;border-radius:7px;font-size:13px;font-weight:700;font-family:inherit;cursor:pointer;transition:.15s}
+.btn-save:hover{background:#0f4a85}
+.btn-row{display:flex;gap:8px;justify-content:flex-end;margin-top:.9rem}
+.btn-add{width:100%;padding:8px;border:1.5px dashed var(--gray-3);border-radius:8px;background:none;font-size:12px;color:var(--gray-4);cursor:pointer;font-family:inherit;transition:.15s}
+.btn-add:hover{border-color:var(--accent);color:var(--accent);background:var(--accent-light)}
+.spinner{width:15px;height:15px;border:2px solid rgba(255,255,255,.3);border-top-color:#fff;border-radius:50%;animation:spin .7s linear infinite;display:none;flex-shrink:0}
+.spinner.show{display:block}
+@keyframes spin{to{transform:rotate(360deg)}}
+.toast{display:none;position:fixed;bottom:2rem;left:50%;transform:translateX(-50%);background:var(--navy);color:#fff;font-size:13px;padding:.6rem 1.3rem;border-radius:99px;box-shadow:0 4px 20px rgba(0,0,0,.2);z-index:999;white-space:nowrap}
+.toast.show{display:block;animation:fu .3s ease}
+@keyframes fu{from{opacity:0;transform:translateX(-50%) translateY(8px)}to{opacity:1;transform:translateX(-50%) translateY(0)}}
+
+/* 設定 */
+.settings-hd{display:flex;align-items:center;justify-content:space-between;margin-bottom:.9rem}
+.settings-hd .card-title{margin-bottom:0}
+.profile-list{display:flex;flex-direction:column;gap:7px;margin-bottom:.9rem}
+.profile-item{display:flex;align-items:center;gap:9px;padding:9px 11px;border:1px solid var(--gray-3);border-radius:8px;cursor:pointer;transition:.15s;background:#fff}
+.profile-item:hover,.profile-item.selected{border-color:var(--accent);background:var(--accent-light)}
+.p-avatar{width:34px;height:34px;border-radius:50%;background:var(--navy);color:#fff;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.p-info{flex:1;min-width:0}
+.p-name{font-size:12px;font-weight:600}
+.p-detail{font-size:11px;color:var(--gray-4);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.badge-active{font-size:10px;padding:2px 7px;border-radius:20px;background:var(--success-light);color:var(--success);font-weight:600;flex-shrink:0}
+.form-panel{display:none;border:1px solid var(--gray-3);border-radius:8px;padding:1.1rem;margin-top:8px;background:var(--gray-1)}
+.form-panel.open{display:block}
+.form-panel-title{font-size:13px;font-weight:600;margin-bottom:.9rem}
+.toggle-switch{position:relative;width:40px;height:22px;flex-shrink:0}
+.toggle-switch input{opacity:0;width:0;height:0}
+.toggle-slider{position:absolute;inset:0;background:var(--gray-3);border-radius:22px;cursor:pointer;transition:.2s}
+.toggle-slider::before{content:'';position:absolute;width:16px;height:16px;left:3px;top:3px;background:#fff;border-radius:50%;transition:.2s}
+.toggle-switch input:checked+.toggle-slider{background:var(--accent)}
+.toggle-switch input:checked+.toggle-slider::before{transform:translateX(18px)}
+
+/* PDF用 */
+#pdf-preview{position:fixed;left:-9999px;top:0;width:794px;background:#fff;padding:38px 48px;font-family:'Hiragino Sans','Noto Sans JP','Yu Gothic UI','Meiryo',sans-serif;font-size:13px;color:#1a1e2a;line-height:1.5}
+.pdf-hd{background:#1F3864;color:#fff;text-align:center;padding:16px 0 9px;margin-bottom:16px;border-radius:4px}
+.pdf-hd h1{font-size:26px;font-weight:700;letter-spacing:.2em;margin-bottom:3px}
+.pdf-hd p{font-size:10px;color:rgba(255,255,255,.45);letter-spacing:.12em}
+.pdf-meta{display:flex;margin-bottom:3px}
+.pdf-meta-lbl{background:#185FA5;color:#fff;font-size:10px;font-weight:600;padding:3px 9px;min-width:85px;border-radius:3px 0 0 3px}
+.pdf-meta-val{font-size:11px;padding:3px 9px;border-bottom:1px solid #dde1ea;flex:1}
+.pdf-sec-lbl{background:#323742;color:#fff;font-size:10px;font-weight:600;padding:3px 9px;margin:14px 0 0;border-radius:3px}
+.pdf-client-name{font-size:19px;font-weight:700;padding:9px 3px 3px;border-bottom:1px solid #dde1ea}
+.pdf-client-contact{font-size:11px;color:#9099ab;padding:4px 3px 0;min-height:4px}
+.pdf-issuer-block{display:flex;justify-content:space-between;align-items:flex-start;padding:9px 3px 3px}
+.pdf-issuer-info{font-size:11px;line-height:1.9;color:#4a5060}
+.pdf-issuer-info strong{font-size:14px;color:#1a1e2a;display:block;margin-bottom:1px}
+.pdf-issuer-info .company{font-size:12px;color:#1a1e2a;font-weight:600}
+.pdf-stamp-img{width:85px;height:85px;object-fit:contain}
+.pdf-table{width:100%;border-collapse:collapse;margin-top:14px;font-size:11px}
+.pdf-table thead tr{background:#1F3864;color:#fff}
+.pdf-table thead th{padding:6px 7px;text-align:center;font-weight:600}
+.pdf-table thead th:nth-child(2){text-align:left}
+.pdf-table tbody tr:nth-child(even){background:#f5f9fe}
+.pdf-table tbody td{padding:8px 7px;border:1px solid #dde1ea}
+.pdf-table tbody td:nth-child(1){text-align:center;color:#9099ab}
+.pdf-table tbody td:nth-child(3){text-align:center}
+.pdf-table tbody td:nth-child(4),.pdf-table tbody td:nth-child(5){text-align:right}
+.pdf-sum-block{margin-top:5px}
+.pdf-sum-row{display:flex;justify-content:flex-end;border:1px solid #dde1ea;border-top:none}
+.pdf-sum-row:first-child{border-top:1px solid #dde1ea}
+.pdf-sum-lbl{font-size:11px;color:#9099ab;padding:5px 11px;min-width:150px;text-align:right;background:#f0f2f7}
+.pdf-sum-val{font-size:12px;padding:5px 12px;min-width:110px;text-align:right;font-weight:600}
+.pdf-total-row{background:#1F3864;border-radius:3px;margin-top:4px;display:flex;justify-content:space-between;align-items:center;padding:9px 13px}
+.pdf-total-lbl{font-size:12px;color:rgba(255,255,255,.7)}
+.pdf-total-val{font-size:21px;font-weight:700;color:#fff}
+.pdf-bank-sec{margin-top:18px}
+.pdf-bank-lbl{background:#323742;color:#fff;font-size:10px;padding:3px 9px;border-radius:3px;display:inline-block;margin-bottom:5px}
+.pdf-bank-info{font-size:11px;padding:3px;color:#1a1e2a}
+.pdf-note-lbl{background:#323742;color:#fff;font-size:10px;padding:3px 9px;border-radius:3px;display:inline-block;margin:12px 0 5px}
+.pdf-note-txt{font-size:10px;color:#9099ab;padding:3px}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo-icon"><svg viewBox="0 0 20 20"><path d="M4 3h12v2H4zM4 7h8v2H4zM4 11h10v2H4zM4 15h6v2H4z"/></svg></div>
+  <h1>請求書作成ツール <span id="header-name"></span></h1>
+  <div class="header-nav">
+    <button class="nav-btn active" onclick="switchPage('main',this)">作成</button>
+    <button class="nav-btn" onclick="switchPage('settings',this)">設定</button>
+  </div>
+</header>
+
+<!-- 作成ページ -->
+<div class="page active" id="page-main">
+  <p class="page-title">請求書を作成する</p>
+  <p class="page-sub">3項目を入力してボタンを押すだけ。即座にPDFをダウンロードできます。</p>
+  <div class="grid">
+
+    <div class="card">
+      <div class="card-title">請求元（現在のプロファイル）</div>
+      <div id="main-profile-display" style="font-size:12px;line-height:2;color:var(--gray-5)">
+        <em style="color:var(--gray-4)">設定からプロファイルを登録してください</em>
+      </div>
+      <button class="btn-add" style="margin-top:.9rem" onclick="switchPage('settings',document.querySelectorAll('.nav-btn')[1])">＋ プロファイルを切り替え / 設定へ</button>
+    </div>
+
+    <div class="card">
+      <div class="card-title">判子 / 社印（ブラウザに自動保存）</div>
+      <div class="stamp-drop" id="stamp-drop" onclick="document.getElementById('stamp-file').click()" ondragover="event.preventDefault()" ondrop="handleDrop(event)">
+        <img class="stamp-thumb" id="stamp-thumb" src="" alt="判子">
+        <svg id="stamp-icon" viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="14" width="18" height="4" rx="1"/><path d="M7 14V8a5 5 0 0 1 10 0v6"/><path d="M3 18h18v2H3z"/></svg>
+        <p id="stamp-hint">クリックまたはドロップで登録<br><small style="font-size:10px;color:#b0b8c8">一度登録すれば次回から自動で入ります</small></p>
+      </div>
+      <input type="file" id="stamp-file" accept="image/*" style="display:none" onchange="loadStamp(this)">
+      <div class="stamp-actions" id="stamp-actions">
+        <button class="smbtn" onclick="document.getElementById('stamp-file').click()">変更</button>
+        <button class="smbtn d" onclick="clearStamp()">削除</button>
+      </div>
+    </div>
+
+    <div class="card full">
+      <div class="card-title">毎回入力する情報</div>
+      <div class="section-divider">請求先</div>
+      <div class="row2" style="margin-bottom:.85rem">
+        <div class="field" style="grid-column:1/-1">
+          <label>会社名 / 氏名<span class="req">*</span></label>
+          <div class="suggest-wrap">
+            <input type="text" id="client" placeholder="例：株式会社△△" oninput="onClientInput()" onblur="hideSuggest()" autocomplete="off">
+            <div class="suggest-list" id="suggest-list"></div>
+          </div>
+        </div>
+        <div class="field">
+          <label>担当者名<span class="opt">任意</span></label>
+          <input type="text" id="contact-person" placeholder="例：担当者 氏名" oninput="update()">
+        </div>
+      </div>
+      <div class="section-divider">請求内容・日付</div>
+      <div class="row2" style="margin-bottom:.85rem">
+        <div class="field">
+          <label>請求金額（税抜）<span class="req">*</span></label>
+          <input type="number" id="amount" placeholder="例：50000" min="0" oninput="update()">
+        </div>
+        <div class="field">
+          <label>支払期限<span class="opt">空欄＝30日後</span></label>
+          <input type="date" id="deadline" oninput="update()">
+          <p class="note-text">※ 基本的に月末払いでお願いしております。</p>
+        </div>
+        <div class="field" style="grid-column:1/-1">
+          <label>請求内容<span class="req">*</span></label>
+          <input type="text" id="item" placeholder="例：業務委託費・デザイン制作費" oninput="update()">
+        </div>
+      </div>
+    </div>
+
+    <div class="card full">
+      <div class="card-title">金額プレビュー</div>
+      <div class="preview-inner">
+        <div class="pv-row"><span>請求番号</span><span class="val" id="pv-num">—</span></div>
+        <div class="pv-row"><span>請求日</span><span class="val" id="pv-date">—</span></div>
+        <div class="pv-row"><span>支払期限</span><span class="val" id="pv-dl">—</span></div>
+        <div class="pv-row"><span>請求先</span><span class="val" id="pv-client">—</span></div>
+        <div class="pv-row"><span>担当者</span><span class="val" id="pv-contact">—</span></div>
+        <div class="pv-row"><span>請求内容</span><span class="val" id="pv-item">—</span></div>
+        <div class="pv-row"><span>税抜金額</span><span class="val" id="pv-sub">—</span></div>
+        <div class="pv-row"><span>消費税（10%）</span><span class="val" id="pv-tax">—</span></div>
+      </div>
+      <div class="pv-total">
+        <span class="lbl">ご請求金額（税込）</span>
+        <span class="amt" id="pv-total">¥ —</span>
+      </div>
+    </div>
+
+    <div class="full">
+      <button class="btn-primary" id="btn" disabled onclick="generatePDF()">
+        <svg viewBox="0 0 24 24"><path d="M12 15V3M12 15l-4-4M12 15l4-4M3 17v2a2 2 0 002 2h14a2 2 0 002-2v-2"/></svg>
+        <span id="btn-label">PDFを生成してダウンロード</span>
+        <span class="spinner" id="spinner"></span>
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- 設定ページ -->
+<div class="page" id="page-settings">
+  <p class="page-title">設定</p>
+  <p class="page-sub">請求元のプロファイルを登録・切り替えできます。複数プロファイルに対応しています。</p>
+  <div class="grid">
+    <div class="card full">
+      <div class="settings-hd">
+        <div class="card-title">請求元プロファイル</div>
+        <button class="btn-sec" onclick="openForm('new')">＋ 新規追加</button>
+      </div>
+      <div class="profile-list" id="profile-list"></div>
+
+      <div class="form-panel" id="profile-form">
+        <div class="form-panel-title" id="form-title">新規プロファイルを追加</div>
+        <input type="hidden" id="edit-id">
+
+        <div class="section-divider">基本情報</div>
+        <div class="row2">
+          <div class="field">
+            <label>氏名 / 担当者名<span class="req">*</span></label>
+            <input type="text" id="f-name" placeholder="例：山田 太郎">
+          </div>
+          <div class="field">
+            <label>会社名<span class="opt">任意</span></label>
+            <input type="text" id="f-company" placeholder="例：株式会社〇〇">
+            <p class="note-info">個人として発行する場合は空欄でOKです。法人として請求書を発行する場合のみ入力してください。</p>
+          </div>
+          <div class="field">
+            <label>メールアドレス</label>
+            <input type="email" id="f-email" placeholder="例：your@email.com">
+          </div>
+          <div class="field">
+            <label>電話番号<span class="req">*</span></label>
+            <input type="tel" id="f-tel" placeholder="例：090-0000-0000">
+          </div>
+        </div>
+
+        <div class="section-divider">住所</div>
+        <div class="row2">
+          <div class="field">
+            <label>郵便番号</label>
+            <div class="zip-row">
+              <div class="input-prefix">
+                <span>〒</span>
+                <input type="text" id="f-zip" placeholder="000-0000" maxlength="8" oninput="formatZip(this)" onkeyup="autoSearchZip(this)">
+              </div>
+              <button class="btn-zip" id="zip-btn" onclick="searchZip()" type="button">住所を検索</button>
+            </div>
+            <div class="zip-status" id="zip-status"></div>
+          </div>
+          <div class="field">
+            <label>都道府県</label>
+            <select id="f-pref">
+              <option value="">選択してください</option>
+              <option>北海道</option><option>青森県</option><option>岩手県</option><option>宮城県</option><option>秋田県</option><option>山形県</option><option>福島県</option><option>茨城県</option><option>栃木県</option><option>群馬県</option><option>埼玉県</option><option>千葉県</option><option>東京都</option><option>神奈川県</option><option>新潟県</option><option>富山県</option><option>石川県</option><option>福井県</option><option>山梨県</option><option>長野県</option><option>岐阜県</option><option>静岡県</option><option>愛知県</option><option>三重県</option><option>滋賀県</option><option>京都府</option><option>大阪府</option><option>兵庫県</option><option>奈良県</option><option>和歌山県</option><option>鳥取県</option><option>島根県</option><option>岡山県</option><option>広島県</option><option>山口県</option><option>徳島県</option><option>香川県</option><option>愛媛県</option><option>高知県</option><option>福岡県</option><option>佐賀県</option><option>長崎県</option><option>熊本県</option><option>大分県</option><option>宮崎県</option><option>鹿児島県</option><option>沖縄県</option>
+            </select>
+          </div>
+          <div class="field" style="grid-column:1/-1">
+            <label>市区町村・番地</label>
+            <input type="text" id="f-address" placeholder="例：〇〇市〇〇町1-2-3">
+          </div>
+          <div class="field" style="grid-column:1/-1">
+            <label>建物名・部屋番号<span class="opt">任意</span></label>
+            <input type="text" id="f-building" placeholder="例：〇〇ビル101">
+          </div>
+        </div>
+
+        <div class="section-divider">振込先</div>
+        <div class="row3">
+          <div class="field">
+            <label>銀行名<span class="req">*</span></label>
+            <input type="text" id="f-bank-name" placeholder="例：〇〇銀行">
+          </div>
+          <div class="field">
+            <label>支店名<span class="req">*</span></label>
+            <input type="text" id="f-bank-branch" placeholder="例：〇〇支店">
+          </div>
+          <div class="field">
+            <label>口座種別</label>
+            <select id="f-bank-type">
+              <option value="普通">普通</option>
+              <option value="当座">当座</option>
+              <option value="貯蓄">貯蓄</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>口座番号<span class="req">*</span></label>
+            <input type="text" id="f-bank-no" placeholder="例：0000000" maxlength="8">
+          </div>
+          <div class="field" style="grid-column:2/-1">
+            <label>口座名義（カナ）<span class="req">*</span></label>
+            <input type="text" id="f-bank-holder" placeholder="例：ヤマダ タロウ">
+          </div>
+        </div>
+
+        <div class="section-divider">請求書設定</div>
+        <div class="row2">
+          <div class="field">
+            <label>請求番号の接頭辞</label>
+            <input type="text" id="f-prefix" placeholder="例：INV" maxlength="10">
+          </div>
+          <div class="field">
+            <label style="margin-bottom:8px">インボイス（適格請求書）発行</label>
+            <div style="display:flex;align-items:center;gap:10px;margin-bottom:6px">
+              <label class="toggle-switch">
+                <input type="checkbox" id="f-invoice-enabled" onchange="toggleInvoiceField()">
+                <span class="toggle-slider"></span>
+              </label>
+              <span id="invoice-toggle-label" style="font-size:12px;color:var(--gray-4);font-weight:600">発行しない</span>
+            </div>
+            <div id="invoice-field" style="display:none;margin-top:4px">
+              <div class="input-prefix">
+                <span>T</span>
+                <input type="text" id="f-invoice-no" placeholder="13桁の登録番号" maxlength="13">
+              </div>
+            </div>
+            <p class="note-text" id="invoice-note">インボイス登録していない方はオフのままでOKです。相手方の仕入税額控除には影響しません。</p>
+          </div>
+        </div>
+
+        <div class="btn-row">
+          <button class="btn-sec" onclick="closeForm()">キャンセル</button>
+          <button class="btn-save" onclick="saveProfile()">保存する</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- PDF用 -->
+<div id="pdf-preview">
+  <div class="pdf-hd"><h1>請　求　書</h1><p>INVOICE</p></div>
+  <div class="pdf-meta"><div class="pdf-meta-lbl">請求番号</div><div class="pdf-meta-val" id="pdf-num"></div></div>
+  <div class="pdf-meta"><div class="pdf-meta-lbl">請求日</div><div class="pdf-meta-val" id="pdf-date"></div></div>
+  <div class="pdf-meta"><div class="pdf-meta-lbl">支払期限</div><div class="pdf-meta-val" id="pdf-dl"></div></div>
+  <div class="pdf-sec-lbl">請求先</div>
+  <div class="pdf-client-name" id="pdf-client"></div>
+  <div class="pdf-client-contact" id="pdf-contact"></div>
+  <div class="pdf-sec-lbl">請求元</div>
+  <div class="pdf-issuer-block">
+    <div class="pdf-issuer-info" id="pdf-issuer"></div>
+    <img class="pdf-stamp-img" id="pdf-stamp" src="" alt="判子" style="display:none">
+  </div>
+  <table class="pdf-table">
+    <thead><tr><th style="width:38px">No.</th><th>品目・内容</th><th style="width:46px">数量</th><th style="width:95px">単価（円）</th><th style="width:95px">金額（円）</th></tr></thead>
+    <tbody><tr><td>1</td><td id="pdf-item"></td><td>1</td><td id="pdf-unit"></td><td id="pdf-amt"></td></tr></tbody>
+  </table>
+  <div class="pdf-sum-block">
+    <div class="pdf-sum-row"><div class="pdf-sum-lbl">小計</div><div class="pdf-sum-val" id="pdf-sub"></div></div>
+    <div class="pdf-sum-row"><div class="pdf-sum-lbl">消費税（10%）</div><div class="pdf-sum-val" id="pdf-tax"></div></div>
+    <div class="pdf-total-row"><div class="pdf-total-lbl">◆ ご請求金額（税込）</div><div class="pdf-total-val" id="pdf-total"></div></div>
+  </div>
+  <div class="pdf-bank-sec">
+    <div class="pdf-bank-lbl">【振込先】</div>
+    <div class="pdf-bank-info" id="pdf-bank"></div>
+    <div class="pdf-note-lbl">【備考】</div>
+    <div class="pdf-note-txt">振込手数料はご負担をお願いいたします。</div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const pad=n=>String(n).padStart(2,'0');
+const fmtNum=n=>Math.round(n).toLocaleString('ja-JP');
+const fmtYen=n=>'¥'+fmtNum(n);
+function today(){const d=new Date();return`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`}
+function jpDate(s){if(!s)return'—';const[y,m,d]=s.split('-');return`${y}年${m}月${d}日`}
+function plus30(f){const d=new Date(f);d.setDate(d.getDate()+30);return`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`}
+
+function switchPage(id,btn){
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(b=>b.classList.remove('active'));
+  document.getElementById('page-'+id).classList.add('active');
+  btn.classList.add('active');
+  if(id==='settings')renderProfileList();
+}
+
+// ===== 郵便番号 → 住所自動補完 =====
+function formatZip(el){
+  let v=el.value.replace(/[^0-9]/g,'');
+  if(v.length>3) v=v.slice(0,3)+'-'+v.slice(3,7);
+  el.value=v;
+}
+let zipTimer=null;
+function autoSearchZip(el){
+  const v=el.value.replace(/-/g,'');
+  if(v.length===7){
+    clearTimeout(zipTimer);
+    zipTimer=setTimeout(searchZip,400);
+  }
+}
+async function searchZip(){
+  const zip=document.getElementById('f-zip').value.replace(/-/g,'').replace(/[^0-9]/g,'');
+  if(zip.length!==7){
+    setZipStatus('7桁の郵便番号を入力してください','err');
+    return;
+  }
+  setZipStatus('検索中...','loading');
+  document.getElementById('zip-btn').disabled=true;
+  try{
+    const res=await fetch(`https://zipcloud.ibsnet.co.jp/api/search?zipcode=${zip}`);
+    const data=await res.json();
+    if(data.status===200&&data.results&&data.results.length>0){
+      const r=data.results[0];
+      document.getElementById('f-pref').value=r.address1||'';
+      document.getElementById('f-address').value=(r.address2||'')+(r.address3||'');
+      setZipStatus(`✓ 住所を自動入力しました（${r.address1}${r.address2}${r.address3}）`,'ok');
+    } else {
+      setZipStatus('該当する住所が見つかりませんでした','err');
+    }
+  }catch(e){
+    setZipStatus('通信エラーが発生しました。手動で入力してください','err');
+  } finally {
+    document.getElementById('zip-btn').disabled=false;
+  }
+}
+function setZipStatus(msg,type){
+  const el=document.getElementById('zip-status');
+  el.textContent=msg;
+  el.className='zip-status '+type;
+}
+
+// ===== プロファイル =====
+function getProfiles(){try{return JSON.parse(localStorage.getItem('inv_profiles')||'[]')}catch{return[]}}
+function saveProfiles(p){localStorage.setItem('inv_profiles',JSON.stringify(p))}
+function getActiveId(){return localStorage.getItem('inv_active')||null}
+function setActiveId(id){localStorage.setItem('inv_active',id)}
+function getActiveProfile(){const p=getProfiles(),id=getActiveId();return p.find(x=>x.id===id)||p[0]||null}
+function initials(p){return((p.company||p.name||'?').replace(/株式会社|合同会社|有限会社/g,'').trim().slice(0,2)||'？')}
+function buildAddress(p){
+  let a='';
+  if(p.zip)a+=`〒${p.zip} `;
+  if(p.pref)a+=p.pref;
+  if(p.address)a+=p.address;
+  if(p.building)a+=' '+p.building;
+  return a;
+}
+function buildBank(p){
+  if(!p.bankName)return'—';
+  return`${p.bankName}　${p.bankBranch||''}　${p.bankType||'普通'}　${p.bankNo||''}　${p.bankHolder||''}`;
+}
+
+function renderProfileList(){
+  const profiles=getProfiles(),activeId=getActiveId();
+  const list=document.getElementById('profile-list');
+  if(!profiles.length){list.innerHTML='<p style="font-size:12px;color:var(--gray-4);padding:6px 3px">まだプロファイルがありません。「新規追加」から登録してください。</p>';return}
+  list.innerHTML=profiles.map(p=>`
+    <div class="profile-item${p.id===activeId?' selected':''}" onclick="activateProfile('${p.id}')">
+      <div class="p-avatar">${initials(p)}</div>
+      <div class="p-info">
+        <div class="p-name">${p.company?p.company+'　':''}${p.name}</div>
+        <div class="p-detail">${p.email||buildAddress(p)||'—'}</div>
+      </div>
+      ${p.id===activeId?'<span class="badge-active">使用中</span>':''}
+      <button class="smbtn" onclick="event.stopPropagation();openForm('${p.id}')">編集</button>
+      <button class="smbtn d" onclick="event.stopPropagation();deleteProfile('${p.id}')">削除</button>
+    </div>`).join('');
+}
+function activateProfile(id){setActiveId(id);renderProfileList();updateMainProfile();showToast('✓ プロファイルを切り替えました')}
+function deleteProfile(id){
+  if(!confirm('このプロファイルを削除しますか？'))return;
+  let p=getProfiles().filter(x=>x.id!==id);saveProfiles(p);
+  if(getActiveId()===id)setActiveId(p[0]?.id||null);
+  renderProfileList();updateMainProfile();
+}
+function toggleInvoiceField(){
+  const on=document.getElementById('f-invoice-enabled').checked;
+  document.getElementById('invoice-field').style.display=on?'block':'none';
+  document.getElementById('invoice-toggle-label').textContent=on?'発行する':'発行しない';
+  document.getElementById('invoice-toggle-label').style.color=on?'var(--accent)':'var(--gray-4)';
+  document.getElementById('invoice-note').textContent=on?'登録番号（T + 13桁）を入力してください。':'インボイス登録していない方はオフのままでOKです。相手方の仕入税額控除には影響しません。';
+}
+function openForm(id){
+  document.getElementById('profile-form').classList.add('open');
+  document.getElementById('zip-status').textContent='';
+  document.getElementById('zip-status').className='zip-status';
+  const profiles=getProfiles();
+  if(id==='new'){
+    document.getElementById('form-title').textContent='新規プロファイルを追加';
+    document.getElementById('edit-id').value='';
+    ['name','company','email','tel','zip','address','building','bank-name','bank-branch','bank-no','bank-holder','prefix','invoice-no'].forEach(k=>{const el=document.getElementById('f-'+k);if(el)el.value=''});
+    document.getElementById('f-prefix').value='SS';
+    document.getElementById('f-bank-type').value='普通';
+    document.getElementById('f-pref').value='';
+    document.getElementById('f-invoice-enabled').checked=false;
+    toggleInvoiceField();
+  } else {
+    const p=profiles.find(x=>x.id===id);if(!p)return;
+    document.getElementById('form-title').textContent='プロファイルを編集';
+    document.getElementById('edit-id').value=id;
+    document.getElementById('f-name').value=p.name||'';
+    document.getElementById('f-company').value=p.company||'';
+    document.getElementById('f-email').value=p.email||'';
+    document.getElementById('f-tel').value=p.tel||'';
+    document.getElementById('f-zip').value=p.zip||'';
+    document.getElementById('f-pref').value=p.pref||'';
+    document.getElementById('f-address').value=p.address||'';
+    document.getElementById('f-building').value=p.building||'';
+    document.getElementById('f-bank-name').value=p.bankName||'';
+    document.getElementById('f-bank-branch').value=p.bankBranch||'';
+    document.getElementById('f-bank-type').value=p.bankType||'普通';
+    document.getElementById('f-bank-no').value=p.bankNo||'';
+    document.getElementById('f-bank-holder').value=p.bankHolder||'';
+    document.getElementById('f-prefix').value=p.prefix||'SS';
+    document.getElementById('f-invoice-enabled').checked=!!p.invoiceNo;
+    document.getElementById('f-invoice-no').value=p.invoiceNo||'';
+    toggleInvoiceField();
+  }
+  document.getElementById('profile-form').scrollIntoView({behavior:'smooth',block:'nearest'});
+}
+function closeForm(){document.getElementById('profile-form').classList.remove('open')}
+function saveProfile(){
+  const name=document.getElementById('f-name').value.trim();
+  const tel=document.getElementById('f-tel').value.trim();
+  if(!name){alert('氏名 / 担当者名は必須です');return}
+  if(!tel){alert('電話番号は必須です');return}
+  const editId=document.getElementById('edit-id').value;
+  const profiles=getProfiles();
+  const invoiceEnabled=document.getElementById('f-invoice-enabled').checked;
+  const data={
+    id:editId||('prof_'+Date.now()),name,
+    company:document.getElementById('f-company').value.trim(),
+    email:document.getElementById('f-email').value.trim(),tel,
+    zip:document.getElementById('f-zip').value.trim(),
+    pref:document.getElementById('f-pref').value,
+    address:document.getElementById('f-address').value.trim(),
+    building:document.getElementById('f-building').value.trim(),
+    bankName:document.getElementById('f-bank-name').value.trim(),
+    bankBranch:document.getElementById('f-bank-branch').value.trim(),
+    bankType:document.getElementById('f-bank-type').value,
+    bankNo:document.getElementById('f-bank-no').value.trim(),
+    bankHolder:document.getElementById('f-bank-holder').value.trim(),
+    prefix:document.getElementById('f-prefix').value.trim()||'SS',
+    invoiceNo:invoiceEnabled?document.getElementById('f-invoice-no').value.trim():'',
+  };
+  if(editId){const i=profiles.findIndex(p=>p.id===editId);if(i>=0)profiles[i]=data;else profiles.push(data)}
+  else{profiles.push(data);if(!getActiveId())setActiveId(data.id)}
+  saveProfiles(profiles);
+  if(!getActiveId())setActiveId(data.id);
+  closeForm();renderProfileList();updateMainProfile();
+  showToast('✓ プロファイルを保存しました');
+}
+
+function updateMainProfile(){
+  const p=getActiveProfile();
+  const el=document.getElementById('main-profile-display');
+  const hn=document.getElementById('header-name');
+  if(!p){el.innerHTML='<em style="color:var(--gray-4)">設定からプロファイルを登録してください</em>';hn.textContent='';return}
+  let html='';
+  if(p.company)html+=`<strong style="font-size:13px;color:var(--text)">${p.company}</strong><br>`;
+  html+=`<span style="font-weight:600">${p.name}</span><br>`;
+  const addr=buildAddress(p);
+  if(addr)html+=`${addr}<br>`;
+  if(p.tel)html+=`${p.tel}<br>`;
+  if(p.email)html+=`${p.email}`;
+  el.innerHTML=`<div style="font-size:12px;line-height:1.9;color:var(--gray-5)">${html}</div>`;
+  if(p.bankName){
+    el.innerHTML+=`<div style="margin-top:.7rem;padding-top:.7rem;border-top:1px solid var(--gray-2);font-size:11px;color:var(--gray-4);line-height:1.7"><strong style="color:var(--gray-5)">振込先</strong><br>${p.bankName}　${p.bankBranch||''}　${p.bankType||'普通'}　${p.bankNo||''}　${p.bankHolder||''}</div>`;
+  }
+  if(p.invoiceNo){
+    el.innerHTML+=`<div style="margin-top:.5rem;font-size:11px;color:var(--accent)">適格請求書発行事業者：T${p.invoiceNo}</div>`;
+  }
+  hn.textContent=`by ${p.company||p.name}`;
+}
+function invoiceNum(){
+  const p=getActiveProfile();const prefix=p?.prefix||'SS';
+  const d=new Date();return`${prefix}-${d.getFullYear()}${pad(d.getMonth()+1)}-001`;
+}
+
+// ===== 判子 =====
+let stampDataURL=null;
+function initStamp(){
+  const saved=localStorage.getItem('inv_stamp');
+  if(saved){stampDataURL=saved;renderStamp(saved)}
+}
+function renderStamp(url){
+  document.getElementById('stamp-thumb').src=url;
+  document.getElementById('stamp-thumb').classList.add('show');
+  document.getElementById('stamp-icon').style.display='none';
+  document.getElementById('stamp-hint').style.display='none';
+  document.getElementById('stamp-drop').classList.add('has-stamp');
+  document.getElementById('stamp-drop').querySelector('p').textContent='判子を登録済み（自動保存済）';
+  document.getElementById('stamp-actions').classList.add('show');
+}
+function loadStamp(input){
+  const file=input.files[0];if(!file)return;
+  const reader=new FileReader();
+  reader.onload=e=>{
+    stampDataURL=e.target.result;
+    try{localStorage.setItem('inv_stamp',stampDataURL)}catch(e){console.warn('stamp storage full')}
+    renderStamp(stampDataURL);
+  };
+  reader.readAsDataURL(file);
+}
+function clearStamp(){
+  stampDataURL=null;localStorage.removeItem('inv_stamp');
+  const th=document.getElementById('stamp-thumb');th.classList.remove('show');th.src='';
+  document.getElementById('stamp-icon').style.display='block';
+  const hint=document.getElementById('stamp-hint');hint.style.display='block';
+  hint.innerHTML='クリックまたはドロップで登録<br><small style="font-size:10px;color:#b0b8c8">一度登録すれば次回から自動で入ります</small>';
+  document.getElementById('stamp-drop').classList.remove('has-stamp');
+  document.getElementById('stamp-actions').classList.remove('show');
+  document.getElementById('stamp-file').value='';
+}
+function handleDrop(e){
+  e.preventDefault();
+  const file=e.dataTransfer.files[0];
+  if(file&&file.type.startsWith('image/')){
+    const dt=new DataTransfer();dt.items.add(file);
+    const input=document.getElementById('stamp-file');input.files=dt.files;loadStamp(input);
+  }
+}
+
+// ===== サジェスト =====
+function getHistory(){try{return JSON.parse(localStorage.getItem('inv_clients')||'[]')}catch{return[]}}
+function saveHistory(n){if(!n)return;let h=getHistory().filter(x=>x!==n);h.unshift(n);localStorage.setItem('inv_clients',JSON.stringify(h.slice(0,20)))}
+function deleteHistory(n){localStorage.setItem('inv_clients',JSON.stringify(getHistory().filter(x=>x!==n)))}
+function onClientInput(){
+  update();
+  const val=document.getElementById('client').value.trim();
+  const hist=getHistory().filter(x=>!val||x.includes(val));
+  const list=document.getElementById('suggest-list');
+  if(!hist.length){list.classList.remove('show');return}
+  list.innerHTML=hist.map(n=>`<div class="suggest-item" onmousedown="selectSuggest('${n.replace(/'/g,"\\'")}')"><span>${n}</span><button class="del-btn" onmousedown="event.stopPropagation();deleteSuggest('${n.replace(/'/g,"\\'")}')">✕</button></div>`).join('');
+  list.classList.add('show');
+}
+function selectSuggest(n){document.getElementById('client').value=n;document.getElementById('suggest-list').classList.remove('show');update()}
+function deleteSuggest(n){deleteHistory(n);onClientInput()}
+function hideSuggest(){setTimeout(()=>document.getElementById('suggest-list').classList.remove('show'),150)}
+
+// ===== プレビュー =====
+function update(){
+  const tod=today(),client=document.getElementById('client').value.trim();
+  const amt=parseFloat(document.getElementById('amount').value)||0;
+  const dlVal=document.getElementById('deadline').value||plus30(tod);
+  const item=document.getElementById('item').value.trim();
+  const contact=document.getElementById('contact-person').value.trim();
+  const tax=Math.round(amt*.1),total=amt+tax;
+  document.getElementById('pv-num').textContent=invoiceNum();
+  document.getElementById('pv-date').textContent=jpDate(tod);
+  document.getElementById('pv-dl').textContent=jpDate(dlVal);
+  document.getElementById('pv-client').textContent=client||'—';
+  document.getElementById('pv-contact').textContent=contact||'—';
+  document.getElementById('pv-item').textContent=item||'—';
+  document.getElementById('pv-sub').textContent=amt?fmtYen(amt):'—';
+  document.getElementById('pv-tax').textContent=amt?fmtYen(tax):'—';
+  document.getElementById('pv-total').textContent=amt?fmtYen(total):'¥ —';
+  document.getElementById('btn').disabled=!(client&&amt>0&&item&&getActiveProfile());
+}
+
+// ===== PDF生成 =====
+async function generatePDF(){
+  const p=getActiveProfile();if(!p)return;
+  const tod=today(),client=document.getElementById('client').value.trim();
+  const amt=parseFloat(document.getElementById('amount').value);
+  const dlVal=document.getElementById('deadline').value||plus30(tod);
+  const item=document.getElementById('item').value.trim();
+  const contact=document.getElementById('contact-person').value.trim();
+  const tax=Math.round(amt*.1),total=amt+tax,num=invoiceNum();
+
+  document.getElementById('pdf-num').textContent=num;
+  document.getElementById('pdf-date').textContent=jpDate(tod);
+  document.getElementById('pdf-dl').textContent=jpDate(dlVal);
+  document.getElementById('pdf-client').textContent=client+'　御中';
+  document.getElementById('pdf-contact').textContent=contact?`担当：${contact} 様`:'';
+  document.getElementById('pdf-item').textContent=item;
+  document.getElementById('pdf-unit').textContent=fmtNum(amt);
+  document.getElementById('pdf-amt').textContent=fmtNum(amt);
+  document.getElementById('pdf-sub').textContent=fmtYen(amt);
+  document.getElementById('pdf-tax').textContent=fmtYen(tax);
+  document.getElementById('pdf-total').textContent=fmtYen(total);
+  document.getElementById('pdf-bank').textContent=buildBank(p);
+
+  let issuerHtml='';
+  if(p.company)issuerHtml+=`<span class="company">${p.company}</span>`;
+  issuerHtml+=`<strong>${p.name}</strong>`;
+  const addr=buildAddress(p);
+  if(addr)issuerHtml+=`<br>${addr}`;
+  if(p.tel)issuerHtml+=`<br>${p.tel}`;
+  if(p.email)issuerHtml+=`<br>${p.email}`;
+  if(p.invoiceNo)issuerHtml+=`<div style="font-size:10px;color:#185FA5;margin-top:2px">適格請求書発行事業者　登録番号：T${p.invoiceNo}</div>`;
+  else issuerHtml+=`<div style="font-size:10px;color:#9099ab;margin-top:2px">※ 本書はインボイス（適格請求書）には該当しません</div>`;
+  document.getElementById('pdf-issuer').innerHTML=issuerHtml;
+
+  const pdfStamp=document.getElementById('pdf-stamp');
+  if(stampDataURL){pdfStamp.src=stampDataURL;pdfStamp.style.display='block'}
+  else pdfStamp.style.display='none';
+
+  document.getElementById('btn-label').style.display='none';
+  document.getElementById('spinner').classList.add('show');
+  document.getElementById('btn').disabled=true;
+  await new Promise(r=>setTimeout(r,150));
+
+  try{
+    const canvas=await html2canvas(document.getElementById('pdf-preview'),{scale:2,useCORS:true,backgroundColor:'#ffffff',logging:false});
+    const{jsPDF}=window.jspdf;
+    const doc=new jsPDF({orientation:'p',unit:'mm',format:'a4'});
+    const imgData=canvas.toDataURL('image/png');
+    const pdfW=210,pdfH=(canvas.height/canvas.width)*pdfW;
+    doc.addImage(imgData,'PNG',0,0,pdfW,pdfH);
+    const dateStr=tod.replace(/-/g,''),clientSafe=client.replace(/[\\/:*?"<>|]/g,'_');
+    doc.save(`請求書_${clientSafe}_${dateStr}.pdf`);
+    saveHistory(client);
+    showToast('✓ PDFをダウンロードしました');
+  }catch(e){
+    showToast('エラーが発生しました。再度お試しください。');console.error(e);
+  }finally{
+    document.getElementById('btn-label').style.display='';
+    document.getElementById('spinner').classList.remove('show');
+    document.getElementById('btn').disabled=false;
+  }
+}
+
+function showToast(msg){
+  const t=document.getElementById('toast');t.textContent=msg;t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'),3000);
+}
+
+// 初期化
+initStamp();
+updateMainProfile();
+update();
+
+// 初回起動時は設定へ
+if(!getActiveProfile()){
+  setTimeout(()=>{
+    if(!getProfiles().length){
+      switchPage('settings',document.querySelectorAll('.nav-btn')[1]);
+      openForm('new');
+    }
+  },200);
+}
+</script>
+</body>
+</html>
